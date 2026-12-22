@@ -45,7 +45,13 @@ You need the following. If any item is missing, tell the instructor now.
 - [ ] Your **lab sign-in** (an email address and password). You use it for `az login` in Part 4.
 - [ ] **VS Code** with the **C# Dev Kit** and **Claude Code** extensions (Claude Code is already licensed for your team).
 - [ ] **.NET SDK 8.0** (or the version your instructor names), **Node.js 20 LTS**, **Git**, and the **Azure CLI** (`az`).
-- [ ] The **lab repository** cloned on your machine (the instructor gives you the address).
+- [ ] The **lab repository** cloned on your machine. In a terminal, go to the folder where you keep projects (for example `C:\work` or `~/work`) and run:
+
+  ```bash
+  git clone https://github.com/rohit-tiwari-leo/Claude-FDE-Dec-2026.git
+  ```
+
+  This creates a folder named **`Claude-FDE-Dec-2026`**. That folder is your project.
 
 To check the tools, open a terminal (Windows: *Start → Terminal*; macOS: *Terminal*) and run:
 
@@ -125,24 +131,28 @@ Write the values from your sheet here (or keep the sheet open). You will use the
 ### 4.1 Open the solution
 
 1. Open **VS Code**.
-2. Choose **File → Open Folder…**, select the folder of the cloned lab repository, and click **Select Folder**.
+2. Choose **File → Open Folder…**, select the folder **`Claude-FDE-Dec-2026`** (the one that directly contains `Lab.sln`, `src` and `tools`), and click **Select Folder**.
+   > **Common mistake:** if you open the parent folder, or a folder inside it, you will not see `tools/CheckEnv` where this guide says. Close the folder and open the right one.
 3. If VS Code asks *"Do you trust the authors of the files in this folder?"*, click **Yes, I trust the authors**.
 4. In the left **Explorer** panel, expand the folders. You should see something like:
 
 ```
-lab-repo/
+Claude-FDE-Dec-2026/
 ├── Lab.sln
 ├── README.md
 ├── src/
 │   └── Lab.Api/            ← ASP.NET Core API (C#)
 ├── tools/
-│   └── CheckEnv/           ← the smoke test you create in Part 6 (C#)
+│   └── CheckEnv/           ← THE SMOKE TEST FOLDER (see below)
 ├── tests/
 ├── web/                    ← React app
-└── data/                   ← synthetic data only
+├── data/                   ← synthetic data only
+└── prompts/
 ```
 
-> If your folders look different, that is fine. The instructor's repository is the source of truth.
+> **Where is the smoke test?** It lives in **`tools/CheckEnv`**. The folder is called *CheckEnv*, not "smoke". It already exists, but only holds two files: `README.md` and `appsettings.Local.example.json`. In **Part 6** Claude Code adds the program (`Program.cs`) next to them. Nothing is missing.
+>
+> **Can't see `tools/CheckEnv`?** (1) You opened the wrong folder (see above). (2) Your copy is old: run `git pull` in the terminal. (3) Click the small arrow next to `tools` in the Explorer panel to expand it.
 
 ### 4.2 Open the terminal inside VS Code
 
@@ -184,12 +194,20 @@ dotnet build
 
 This file holds **settings** (names and addresses). It holds **no secrets**.
 
-1. In the terminal, go to the smoke-test folder and copy the template:
+1. In the terminal (it must be open in the project folder), copy the template **twice**. One copy is for the smoke test in `tools/CheckEnv`, the other is for the API in `src/Lab.Api`, which you use from Lab 1 onwards:
 
-   **Windows:** `copy tools\CheckEnv\appsettings.Local.example.json tools\CheckEnv\appsettings.Local.json`  
-   **macOS / Linux:** `cp tools/CheckEnv/appsettings.Local.example.json tools/CheckEnv/appsettings.Local.json`
+   **Windows:**
+   ```
+   copy tools\CheckEnv\appsettings.Local.example.json tools\CheckEnv\appsettings.Local.json
+   copy src\Lab.Api\appsettings.Local.example.json src\Lab.Api\appsettings.Local.json
+   ```
+   **macOS / Linux:**
+   ```
+   cp tools/CheckEnv/appsettings.Local.example.json tools/CheckEnv/appsettings.Local.json
+   cp src/Lab.Api/appsettings.Local.example.json src/Lab.Api/appsettings.Local.json
+   ```
 
-2. In the Explorer panel, open **`tools/CheckEnv/appsettings.Local.json`**.
+2. In the Explorer panel, open **`tools/CheckEnv/appsettings.Local.json`**. (If your instructor sent you a ready-made `appsettings.Local.json` file, you can simply copy it over **both** files instead of typing the values.)
 3. Replace each value using your lab values sheet:
 
 ```json
@@ -216,6 +234,7 @@ This file holds **settings** (names and addresses). It holds **no secrets**.
 ```
 
 4. Save with **Ctrl + S** (macOS: **Cmd + S**).
+5. Do the same for **`src/Lab.Api/appsettings.Local.json`**: paste the **same values** into it and save. (Two copies because the smoke test and the API are two separate programs. Both files are ignored by Git.)
 
 > **Important rules**
 > - Files named `appsettings.Local.json` are listed in `.gitignore`, so Git will not upload them. Never remove that rule.
