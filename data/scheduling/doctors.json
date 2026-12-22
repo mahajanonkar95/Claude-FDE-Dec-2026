@@ -1,0 +1,41 @@
+{
+ "note": "Invented doctors for training. Not real people.",
+ "doctors": [
+  {
+   "id": "d-101",
+   "name": "Dr. Anita Rao",
+   "specialty": "cardiology",
+   "location": "Dallas"
+  },
+  {
+   "id": "d-102",
+   "name": "Dr. Marcus Lee",
+   "specialty": "family medicine",
+   "location": "Dallas"
+  },
+  {
+   "id": "d-103",
+   "name": "Dr. Priya Nair",
+   "specialty": "pediatrics",
+   "location": "Austin"
+  },
+  {
+   "id": "d-104",
+   "name": "Dr. Samuel Ortiz",
+   "specialty": "dermatology",
+   "location": "Austin"
+  },
+  {
+   "id": "d-105",
+   "name": "Dr. Helen Brooks",
+   "specialty": "cardiology",
+   "location": "Austin"
+  },
+  {
+   "id": "d-106",
+   "name": "Dr. Wei Zhang",
+   "specialty": "endocrinology",
+   "location": "Dallas"
+  }
+ ]
+}

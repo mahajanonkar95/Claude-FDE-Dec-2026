@@ -1,0 +1,5 @@
+Patient: PT-3002 (synthetic). Visit: annual follow-up.
+S: 47-year-old. Smokes about half a pack of cigarettes a day. (Social history copied forward from a 2019 template: former smoker.)
+O: BP 124/78. Lungs clear.
+A: Nicotine dependence, cigarettes. Counseled on quitting.
+P: Offered nicotine replacement. Follow up in 3 months.

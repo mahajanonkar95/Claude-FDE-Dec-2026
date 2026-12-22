@@ -1,0 +1,5 @@
+Patient: PT-2004 (synthetic). Visit: acute.
+S: 29-year-old with cough and wheeze for 5 days. Denies chest pain. Denies fever. Never smoker. No known drug allergies. Takes no regular medicines.
+O: BP 116/72. Heart rate 88. Temperature 99.1 F. Scattered wheeze, no crackles.
+A: Acute bronchitis.
+P: Fluids, rest, albuterol inhaler as needed. Return if breathing gets worse.

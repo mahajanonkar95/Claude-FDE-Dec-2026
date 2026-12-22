@@ -1,0 +1,89 @@
+openapi: 3.0.3
+info:
+  title: Mock Scheduling API (training)
+  version: "1.0"
+  description: >
+    Stands in for the clinic's real scheduling system. Runs inside Lab.Api under /mock/scheduling.
+    Invented doctors and patients only. The real system would require authentication on every call;
+    this mock does not, so NEVER call it from the browser. Only the API's own tool code calls it.
+servers:
+  - url: http://localhost:5080/mock/scheduling
+paths:
+  /doctors:
+    get:
+      operationId: searchDoctors
+      summary: Search doctors
+      parameters:
+        - {name: specialty, in: query, schema: {type: string}, description: "Case-insensitive contains, e.g. cardiology"}
+        - {name: location, in: query, schema: {type: string}, description: "Case-insensitive contains, e.g. Dallas"}
+      responses:
+        "200": {description: "Array of {id, name, specialty, location}"}
+  /doctors/{doctorId}/slots:
+    get:
+      operationId: getSlots
+      summary: Free slots for one doctor (next 14 days)
+      parameters:
+        - {name: doctorId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "Array of {slotId, doctorId, startsAt} where startsAt is local time like 2026-12-24T09:00"}
+        "404": {description: "{error: NOT_FOUND}"}
+  /slots/{slotId}:
+    get:
+      operationId: getSlot
+      summary: Re-check a single slot just before booking
+      parameters:
+        - {name: slotId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{slotId, doctorId, startsAt, available}"}
+        "404": {description: "{error: NOT_FOUND}"}
+  /appointments:
+    get:
+      operationId: listAppointments
+      summary: Appointments of ONE patient
+      parameters:
+        - {name: patientId, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "Array of {id, doctorId, slotId, startsAt, reason, status}"}
+    post:
+      operationId: bookAppointment
+      summary: WRITE. Book a slot. Needs an Idempotency-Key header.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientId, slotId]
+              properties:
+                patientId: {type: string}
+                slotId: {type: string}
+                reason: {type: string}
+      responses:
+        "200": {description: "Booked, or the same result again when the same Idempotency-Key is repeated: {appointmentId, status}"}
+        "400": {description: "{error: MISSING_IDEMPOTENCY_KEY}"}
+        "404": {description: "{error: NOT_FOUND}"}
+        "409": {description: "{error: SLOT_TAKEN}"}
+  /appointments/{appointmentId}:
+    delete:
+      operationId: cancelAppointment
+      summary: WRITE. Cancel. Only the owner may cancel.
+      parameters:
+        - {name: appointmentId, in: path, required: true, schema: {type: string}}
+        - {name: patientId, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{appointmentId, status: cancelled}"}
+        "403": {description: "{error: NOT_ALLOWED}"}
+        "404": {description: "{error: NOT_FOUND}"}
+  /_take:
+    post:
+      operationId: testTakeSlot
+      summary: TEST ONLY. Mark a slot as taken by someone else.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [slotId], properties: {slotId: {type: string}}}}}}
+      responses: {"200": {description: ok}}
+  /_reset:
+    post:
+      operationId: testReset
+      summary: TEST ONLY. Restore the starting data.
+      responses: {"200": {description: ok}}

@@ -1,0 +1,5 @@
+{
+ "note": "Demo only. The model may or may not suggest both codes. If it does, the graph must catch it. Print, do not assert.",
+ "g-01": {"possibleConflict": ["R73.03", "E11.9"]},
+ "g-02": {"possibleConflict": ["F17.210", "Z87.891"]}
+}

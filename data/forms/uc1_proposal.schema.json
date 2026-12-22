@@ -1,0 +1,73 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "UC1Proposal",
+ "description": "What the mapping step returns: one entry per field of the form contract.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "fields"
+ ],
+ "properties": {
+  "fields": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "field",
+     "status",
+     "value",
+     "evidence",
+     "flagReason",
+     "flagDetail"
+    ],
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "filled",
+       "flagged"
+      ]
+     },
+     "value": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The proposed value as text. For lists, join items with '; '. Null when flagged for missing."
+     },
+     "evidence": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "A short quote copied exactly from the note. Null only when flagged as missing."
+     },
+     "flagReason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "missing",
+       "conflict",
+       "invalid",
+       "unsupported",
+       null
+      ]
+     },
+     "flagDetail": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "One short sentence for the clinician. Never repeat patient text here."
+     }
+    }
+   }
+  }
+ }
+}

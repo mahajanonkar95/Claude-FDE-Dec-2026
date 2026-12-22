@@ -1,0 +1,5 @@
+Patient: PT-2001 (synthetic). Visit: hypertension follow-up.
+S: 58-year-old with high blood pressure for 6 years. Takes lisinopril 10 mg once daily and no missed doses. Mild morning headaches last month, now resolved. Allergic to penicillin (rash). Former smoker, quit in 2016. Denies chest pain and shortness of breath.
+O: BP 148/92. Heart rate 78. Temperature 98.4 F.
+A: Essential hypertension, not at goal.
+P: Increase lisinopril to 20 mg once daily. Low-salt diet. Recheck BP in 4 weeks.

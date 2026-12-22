@@ -1,0 +1,5 @@
+Patient: PT-2006 (synthetic). Visit: chronic care.
+S: 63-year-old with HTN, T2DM and HLD. c/o mild SOB on stairs. Takes HCTZ 25 mg daily, metformin 1000 mg BID and atorvastatin 20 mg nightly. NKDA. Current smoker, half a pack a day.
+O: BP 142/88. HR 82. Temp 98.2 F.
+A: HTN, T2DM without complications, HLD. Mild exertional dyspnea, likely deconditioning.
+P: Continue meds. Smoking cessation counseling. Follow up in 3 months.

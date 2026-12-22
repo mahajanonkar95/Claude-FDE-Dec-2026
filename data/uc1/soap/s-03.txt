@@ -1,0 +1,5 @@
+Patient: PT-2003 (synthetic). Visit: medication review.
+S: 66-year-old with hypertension and type 2 diabetes. Patient says she takes lisinopril 10 mg daily and metformin 500 mg twice daily. Allergies: penicillin (rash).
+O: BP 136/84. Heart rate 72. Nurse medication reconciliation lists lisinopril 20 mg daily and records no known drug allergies.
+A: Hypertension. Type 2 diabetes without complications.
+P: Continue current medicines. Review again next visit.

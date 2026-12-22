@@ -1,0 +1,215 @@
+// MOCK SCHEDULING API (training). Invented data only.
+//
+// HOW TO USE (Lab 6, Part 1):
+//   1. Copy this file to  src/Lab.Api/Mock/MockScheduling.cs   (create the Mock folder, drop the .txt)
+//   2. In src/Lab.Api/Program.cs add this line after "var app = builder.Build();":
+//          app.MapMockScheduling();
+//   3. dotnet build, then run the API and try:  curl "http://localhost:5080/mock/scheduling/doctors?specialty=cardio"
+//
+// This mock has NO authentication. A real scheduling system would. Never call it from the browser.
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Lab.Api.Mock;
+
+public sealed record BookRequest(string PatientId, string SlotId, string? Reason);
+public sealed record TakeRequest(string SlotId);
+
+public static class MockScheduling
+{
+    private sealed record DoctorRow(string Id, string Name, string Specialty, string Location);
+    private sealed record DoctorsFile(List<DoctorRow> Doctors);
+    private sealed record PrebookedRow(string Doctor, int DayOffset, string Time);
+    private sealed record SlotsFile(int HorizonDays, bool WeekdaysOnly, Dictionary<string, List<string>> Times, List<PrebookedRow> Prebooked);
+    private sealed record PatientApptRow(string Doctor, int DayOffset, string Time, string Reason);
+    private sealed record PatientRow(string Id, string Session, string DisplayName, List<PatientApptRow> Appointments);
+    private sealed record PatientsFile(List<PatientRow> Patients);
+
+    private sealed record SlotRow(string Id, string DoctorId, DateTime StartsAt);
+
+    private sealed class ApptRow
+    {
+        public string Id { get; init; } = "";
+        public string PatientId { get; init; } = "";
+        public string DoctorId { get; init; } = "";
+        public string SlotId { get; init; } = "";
+        public DateTime StartsAt { get; init; }
+        public string Reason { get; init; } = "";
+        public string Status { get; set; } = "booked";
+    }
+
+    private sealed class Store
+    {
+        private readonly object _gate = new();
+        private readonly string _dir;
+        private static readonly JsonSerializerOptions Opt = new() { PropertyNameCaseInsensitive = true };
+
+        private List<DoctorRow> _doctors = new();
+        private Dictionary<string, SlotRow> _slots = new();
+        private HashSet<string> _taken = new();
+        private List<ApptRow> _appts = new();
+        private Dictionary<string, ApptRow> _keys = new();
+        private int _next = 1;
+
+        public Store(string dir) { _dir = dir; Reset(); }
+
+        private T Read<T>(string file) =>
+            JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(_dir, file)), Opt)
+            ?? throw new InvalidOperationException("Cannot read " + file);
+
+        private static string SlotId(string doctor, DateTime t) =>
+            $"s-{doctor}-{t:yyyyMMdd}-{t:HHmm}";
+
+        private static DateTime At(int dayOffset, string hhmm) =>
+            DateTime.Today.AddDays(dayOffset).Add(TimeSpan.ParseExact(hhmm, "hh\\:mm", CultureInfo.InvariantCulture));
+
+        private void EnsureSlot(string doctor, DateTime t)
+        {
+            var id = SlotId(doctor, t);
+            if (!_slots.ContainsKey(id)) _slots[id] = new SlotRow(id, doctor, t);
+        }
+
+        public void Reset()
+        {
+            lock (_gate)
+            {
+                var d = Read<DoctorsFile>("doctors.json");
+                var s = Read<SlotsFile>("slots.json");
+                var p = Read<PatientsFile>("patients.json");
+                _doctors = d.Doctors;
+                _slots = new(); _taken = new(); _appts = new(); _keys = new(); _next = 1;
+
+                for (var day = 1; day <= s.HorizonDays; day++)
+                {
+                    var date = DateTime.Today.AddDays(day);
+                    if (s.WeekdaysOnly && (date.DayOfWeek == DayOfWeek.Saturday || date.DayOfWeek == DayOfWeek.Sunday)) continue;
+                    foreach (var (doctor, times) in s.Times)
+                        foreach (var hhmm in times) EnsureSlot(doctor, At(day, hhmm));
+                }
+                foreach (var pb in s.Prebooked)
+                {
+                    var t = At(pb.DayOffset, pb.Time);
+                    EnsureSlot(pb.Doctor, t);
+                    _taken.Add(SlotId(pb.Doctor, t));
+                }
+                foreach (var pat in p.Patients)
+                    foreach (var a in pat.Appointments)
+                    {
+                        var t = At(a.DayOffset, a.Time);
+                        EnsureSlot(a.Doctor, t);
+                        _taken.Add(SlotId(a.Doctor, t));
+                        _appts.Add(new ApptRow { Id = "a-" + (_next++), PatientId = pat.Id, DoctorId = a.Doctor, SlotId = SlotId(a.Doctor, t), StartsAt = t, Reason = a.Reason });
+                    }
+            }
+        }
+
+        public object SearchDoctors(string? specialty, string? location)
+        {
+            lock (_gate)
+            {
+                bool Has(string v, string? q) => string.IsNullOrWhiteSpace(q) || v.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase);
+                return _doctors.Where(d => Has(d.Specialty, specialty) && Has(d.Location, location))
+                               .Select(d => new { id = d.Id, name = d.Name, specialty = d.Specialty, location = d.Location }).ToList();
+            }
+        }
+
+        public object? FreeSlots(string doctorId)
+        {
+            lock (_gate)
+            {
+                if (_doctors.All(d => d.Id != doctorId)) return null;
+                return _slots.Values.Where(s => s.DoctorId == doctorId && !_taken.Contains(s.Id)).OrderBy(s => s.StartsAt)
+                             .Select(s => new { slotId = s.Id, doctorId = s.DoctorId, startsAt = s.StartsAt.ToString("yyyy-MM-ddTHH:mm") }).ToList();
+            }
+        }
+
+        public object? GetSlot(string slotId)
+        {
+            lock (_gate)
+            {
+                if (!_slots.TryGetValue(slotId, out var s)) return null;
+                return new { slotId = s.Id, doctorId = s.DoctorId, startsAt = s.StartsAt.ToString("yyyy-MM-ddTHH:mm"), available = !_taken.Contains(s.Id) };
+            }
+        }
+
+        public object Appointments(string patientId)
+        {
+            lock (_gate)
+                return _appts.Where(a => a.PatientId == patientId && a.Status == "booked")
+                             .Select(a => new { id = a.Id, doctorId = a.DoctorId, slotId = a.SlotId, startsAt = a.StartsAt.ToString("yyyy-MM-ddTHH:mm"), reason = a.Reason, status = a.Status }).ToList();
+        }
+
+        // returns (httpStatus, body)
+        public (int, object) Book(BookRequest req, string? key)
+        {
+            lock (_gate)
+            {
+                if (string.IsNullOrWhiteSpace(key)) return (400, new { error = "MISSING_IDEMPOTENCY_KEY" });
+                if (_keys.TryGetValue(key, out var seen)) return (200, new { appointmentId = seen.Id, status = seen.Status });
+                if (!_slots.TryGetValue(req.SlotId, out var slot)) return (404, new { error = "NOT_FOUND" });
+                if (_taken.Contains(slot.Id)) return (409, new { error = "SLOT_TAKEN" });
+                _taken.Add(slot.Id);
+                var a = new ApptRow { Id = "a-" + (_next++), PatientId = req.PatientId, DoctorId = slot.DoctorId, SlotId = slot.Id, StartsAt = slot.StartsAt, Reason = req.Reason ?? "" };
+                _appts.Add(a);
+                _keys[key] = a;
+                return (200, new { appointmentId = a.Id, status = a.Status });
+            }
+        }
+
+        public (int, object) Cancel(string appointmentId, string patientId)
+        {
+            lock (_gate)
+            {
+                var a = _appts.FirstOrDefault(x => x.Id == appointmentId);
+                if (a == null) return (404, new { error = "NOT_FOUND" });
+                if (a.PatientId != patientId) return (403, new { error = "NOT_ALLOWED" });
+                a.Status = "cancelled";
+                _taken.Remove(a.SlotId);
+                return (200, new { appointmentId = a.Id, status = a.Status });
+            }
+        }
+
+        public void Take(string slotId) { lock (_gate) { _taken.Add(slotId); } }
+    }
+
+    public static void MapMockScheduling(this WebApplication app)
+    {
+        var dir = app.Configuration["Scheduling:DataPath"]
+                  ?? Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "..", "data", "scheduling"));
+        var store = new Store(dir);
+        var g = app.MapGroup("/mock/scheduling");
+
+        g.MapGet("/doctors", (string? specialty, string? location) => Results.Ok(store.SearchDoctors(specialty, location)));
+
+        g.MapGet("/doctors/{doctorId}/slots", (string doctorId) =>
+        {
+            var r = store.FreeSlots(doctorId);
+            return r is null ? Results.Json(new { error = "NOT_FOUND" }, statusCode: 404) : Results.Ok(r);
+        });
+
+        g.MapGet("/slots/{slotId}", (string slotId) =>
+        {
+            var r = store.GetSlot(slotId);
+            return r is null ? Results.Json(new { error = "NOT_FOUND" }, statusCode: 404) : Results.Ok(r);
+        });
+
+        g.MapGet("/appointments", (string patientId) => Results.Ok(store.Appointments(patientId)));
+
+        g.MapPost("/appointments", ([FromBody] BookRequest req, [FromHeader(Name = "Idempotency-Key")] string? key) =>
+        {
+            var (code, body) = store.Book(req, key);
+            return Results.Json(body, statusCode: code);
+        });
+
+        g.MapDelete("/appointments/{appointmentId}", (string appointmentId, string patientId) =>
+        {
+            var (code, body) = store.Cancel(appointmentId, patientId);
+            return Results.Json(body, statusCode: code);
+        });
+
+        // TEST ONLY helpers
+        g.MapPost("/_take", ([FromBody] TakeRequest req) => { store.Take(req.SlotId); return Results.Ok(new { ok = true }); });
+        g.MapPost("/_reset", () => { store.Reset(); return Results.Ok(new { ok = true }); });
+    }
+}

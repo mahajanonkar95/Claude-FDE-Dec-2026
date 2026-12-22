@@ -1,0 +1,319 @@
+{
+ "note": "Synthetic claim lines. Procedure and modifier codes are invented placeholders, not CPT. Compare codes as an unordered set.",
+ "claims": [
+  {
+   "id": "c-01",
+   "title": "Valid: nothing to report",
+   "dx": [
+    "I10",
+    "E78.5"
+   ],
+   "lines": [
+    {
+     "procedure": "P-OV1",
+     "modifiers": []
+    }
+   ],
+   "expectedFindings": []
+  },
+  {
+   "id": "c-02",
+   "title": "Diabetes without complications and with hyperglycemia",
+   "dx": [
+    "E11.9",
+    "E11.65"
+   ],
+   "lines": [
+    {
+     "procedure": "P-OV1",
+     "modifiers": []
+    }
+   ],
+   "expectedFindings": [
+    {
+     "type": "DX_CONFLICT",
+     "codes": [
+      "E11.9",
+      "E11.65"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-03",
+   "title": "Visit and minor procedure, no modifier",
+   "dx": [
+    "L03.90"
+   ],
+   "lines": [
+    {
+     "procedure": "P-OV1",
+     "modifiers": []
+    },
+    {
+     "procedure": "P-MIN",
+     "modifiers": []
+    }
+   ],
+   "expectedFindings": [
+    {
+     "type": "BUNDLED_NO_MODIFIER",
+     "codes": [
+      "P-OV1",
+      "P-MIN"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-04",
+   "title": "Same, with MOD-A on the visit: valid",
+   "dx": [
+    "L03.90"
+   ],
+   "lines": [
+    {
+     "procedure": "P-OV1",
+     "modifiers": [
+      "MOD-A"
+     ]
+    },
+    {
+     "procedure": "P-MIN",
+     "modifiers": []
+    }
+   ],
+   "expectedFindings": []
+  },
+  {
+   "id": "c-05",
+   "title": "Modifier not allowed for this procedure",
+   "dx": [
+    "L03.90"
+   ],
+   "lines": [
+    {
+     "procedure": "P-MIN",
+     "modifiers": [
+      "MOD-A"
+     ]
+    }
+   ],
+   "expectedFindings": [
+    {
+     "type": "INVALID_MODIFIER",
+     "codes": [
+      "P-MIN",
+      "MOD-A"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-06",
+   "title": "Two procedures, MOD-C on the second: valid",
+   "dx": [
+    "L03.90",
+    "L30.9"
+   ],
+   "lines": [
+    {
+     "procedure": "P-MIN",
+     "modifiers": []
+    },
+    {
+     "procedure": "P-MIN2",
+     "modifiers": [
+      "MOD-C"
+     ]
+    }
+   ],
+   "expectedFindings": []
+  },
+  {
+   "id": "c-07",
+   "title": "Two procedures, no modifier",
+   "dx": [
+    "L03.90",
+    "L30.9"
+   ],
+   "lines": [
+    {
+     "procedure": "P-MIN",
+     "modifiers": []
+    },
+    {
+     "procedure": "P-MIN2",
+     "modifiers": []
+    }
+   ],
+   "expectedFindings": [
+    {
+     "type": "BUNDLED_NO_MODIFIER",
+     "codes": [
+      "P-MIN",
+      "P-MIN2"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-08",
+   "title": "Lab panel with no supporting diagnosis",
+   "dx": [
+    "I10"
+   ],
+   "lines": [
+    {
+     "procedure": "P-LAB",
+     "modifiers": []
+    }
+   ],
+   "expectedFindings": [
+    {
+     "type": "UNSUPPORTED_PROCEDURE",
+     "codes": [
+      "P-LAB"
+     ],
+     "severity": "warning"
+    }
+   ]
+  },
+  {
+   "id": "c-09",
+   "title": "Insulin use code without a diabetes code",
+   "dx": [
+    "Z79.4",
+    "I10"
+   ],
+   "lines": [
+    {
+     "procedure": "P-OV1",
+     "modifiers": []
+    }
+   ],
+   "expectedFindings": [
+    {
+     "type": "MISSING_COMPANION",
+     "codes": [
+      "Z79.4"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-10",
+   "title": "Current smoker and history of nicotine dependence",
+   "dx": [
+    "F17.210",
+    "Z87.891"
+   ],
+   "lines": [],
+   "expectedFindings": [
+    {
+     "type": "DX_CONFLICT",
+     "codes": [
+      "F17.210",
+      "Z87.891"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-11",
+   "title": "Hypertension and elevated reading without hypertension",
+   "dx": [
+    "I10",
+    "R03.0"
+   ],
+   "lines": [],
+   "expectedFindings": [
+    {
+     "type": "DX_CONFLICT",
+     "codes": [
+      "I10",
+      "R03.0"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-12",
+   "title": "BPH without and with symptoms",
+   "dx": [
+    "N40.0",
+    "N40.1"
+   ],
+   "lines": [],
+   "expectedFindings": [
+    {
+     "type": "DX_CONFLICT",
+     "codes": [
+      "N40.0",
+      "N40.1"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-13",
+   "title": "A code that is not in the graph",
+   "dx": [
+    "ZZ99.9",
+    "I10"
+   ],
+   "lines": [],
+   "expectedFindings": [
+    {
+     "type": "UNKNOWN_CODE",
+     "codes": [
+      "ZZ99.9"
+     ],
+     "severity": "error"
+    }
+   ]
+  },
+  {
+   "id": "c-14",
+   "title": "Diabetes, insulin and a supported lab panel: valid",
+   "dx": [
+    "E11.9",
+    "Z79.4"
+   ],
+   "lines": [
+    {
+     "procedure": "P-LAB",
+     "modifiers": []
+    }
+   ],
+   "expectedFindings": []
+  },
+  {
+   "id": "c-15",
+   "title": "Prediabetes and diabetes",
+   "dx": [
+    "E11.9",
+    "R73.03"
+   ],
+   "lines": [],
+   "expectedFindings": [
+    {
+     "type": "DX_CONFLICT",
+     "codes": [
+      "R73.03",
+      "E11.9"
+     ],
+     "severity": "error"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+# Evaluation gate for Azure DevOps (Lab 8, Part 6).
+# Stage 1 runs on every pull request WITHOUT calling any model: it replays recorded outputs.
+# Stage 2 (live) calls the real API and needs an Azure service connection. Your team sets that up later.
+trigger:
+  branches:
+    include: [main]
+pr:
+  branches:
+    include: [main]
+
+variables:
+  buildConfiguration: Release
+
+stages:
+  - stage: Evaluate
+    displayName: Evaluation gate (replay)
+    jobs:
+      - job: eval
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UseDotNet@2
+            inputs:
+              packageType: sdk
+              version: 8.0.x
+          - script: dotnet build Lab.sln -c $(buildConfiguration)
+            displayName: Build
+          - script: dotnet run --project tools/EvalHarness -c $(buildConfiguration) -- --mode replay --out out/eval
+            displayName: Run evaluation harness (replay, no model calls)
+          - script: dotnet test tests/Lab.Eval.Tests -c $(buildConfiguration) --logger trx --results-directory $(Agent.TempDirectory)/trx
+            displayName: Gate - fail below thresholds or on regression
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: "**/*.trx"
+              searchFolder: $(Agent.TempDirectory)/trx
+              testRunTitle: Evaluation gate
+          - task: PublishBuildArtifacts@1
+            condition: succeededOrFailed()
+            inputs:
+              PathtoPublish: out/eval
+              ArtifactName: eval-results
+
+  # OPTIONAL, later: a nightly live run against the real API.
+  # - stage: Live
+  #   dependsOn: Evaluate
+  #   jobs:
+  #     - job: live
+  #       steps:
+  #         - task: AzureCLI@2            # signs in with the service connection, no keys in the repo
+  #           inputs:
+  #             azureSubscription: <your-service-connection>
+  #             scriptType: bash
+  #             scriptLocation: inlineScript
+  #             inlineScript: |
+  #               dotnet run --project src/Lab.Api &
+  #               sleep 20
+  #               dotnet run --project tools/EvalHarness -- --mode live --out out/eval
+  #               npx promptfoo@0.128.0 eval -c eval/promptfooconfig.yaml

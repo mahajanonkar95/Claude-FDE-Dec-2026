@@ -1,0 +1,5 @@
+Patient: PT-3001 (synthetic). Visit: lab review.
+S: 52-year-old. Told last year she had prediabetes. Increased thirst for 2 months.
+O: Fasting glucose 142. A1c 7.1 on repeat testing.
+A: Type 2 diabetes mellitus, new diagnosis, without complications. History of prediabetes noted.
+P: Start metformin. Diet counseling. Recheck A1c in 3 months.

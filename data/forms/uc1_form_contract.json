@@ -1,0 +1,120 @@
+{
+ "formName": "ClinicalVisitForm",
+ "version": "1.0",
+ "note": "Synthetic training contract. A field is either filled with evidence from the note, or flagged. Never guess.",
+ "statuses": [
+  "filled",
+  "flagged"
+ ],
+ "flagReasons": [
+  "missing",
+  "conflict",
+  "invalid",
+  "unsupported"
+ ],
+ "fields": [
+  {
+   "field": "chief_complaint",
+   "type": "text",
+   "required": true,
+   "source": "S",
+   "evidence_required": true,
+   "allowed_values": null
+  },
+  {
+   "field": "history_of_present_illness",
+   "type": "text",
+   "required": true,
+   "source": "S",
+   "evidence_required": true,
+   "allowed_values": null
+  },
+  {
+   "field": "current_medications",
+   "type": "list_of_text",
+   "required": true,
+   "source": "S or O",
+   "evidence_required": true,
+   "allowed_values": null,
+   "hint": "Write the generic drug name, dose and frequency, for example 'lisinopril 10 mg once daily'. Expand abbreviations such as HCTZ. If two parts of the note disagree on a dose, flag a conflict."
+  },
+  {
+   "field": "allergies",
+   "type": "list_of_text",
+   "required": true,
+   "source": "S or O",
+   "evidence_required": true,
+   "allowed_values": null,
+   "hint": "'No known drug allergies' is a valid documented value. If the note says nothing about allergies, flag it as missing. Never assume none."
+  },
+  {
+   "field": "blood_pressure",
+   "type": "text",
+   "required": true,
+   "source": "O",
+   "evidence_required": true,
+   "allowed_values": null,
+   "pattern": "^[0-9]{2,3}/[0-9]{2,3}$"
+  },
+  {
+   "field": "heart_rate",
+   "type": "integer",
+   "required": false,
+   "source": "O",
+   "evidence_required": true,
+   "allowed_values": null,
+   "range": [
+    30,
+    220
+   ]
+  },
+  {
+   "field": "temperature_f",
+   "type": "number",
+   "required": false,
+   "source": "O",
+   "evidence_required": true,
+   "allowed_values": null,
+   "range": [
+    90,
+    108
+   ]
+  },
+  {
+   "field": "assessment_diagnoses",
+   "type": "list_of_icd10",
+   "required": true,
+   "source": "A",
+   "evidence_required": true,
+   "allowed_values": "ICD-10-CM codes from the candidate list only (from /api/search)"
+  },
+  {
+   "field": "plan",
+   "type": "list_of_text",
+   "required": true,
+   "source": "P",
+   "evidence_required": true,
+   "allowed_values": null
+  },
+  {
+   "field": "follow_up",
+   "type": "text",
+   "required": false,
+   "source": "P",
+   "evidence_required": true,
+   "allowed_values": null
+  },
+  {
+   "field": "tobacco_status",
+   "type": "enum",
+   "required": false,
+   "source": "S",
+   "evidence_required": true,
+   "allowed_values": [
+    "never",
+    "former",
+    "current"
+   ]
+  }
+ ]
+}

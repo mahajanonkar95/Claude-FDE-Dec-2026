@@ -1,0 +1,5 @@
+Patient: PT-2002 (synthetic). Visit: acute.
+S: 34-year-old with sore throat and mild cough for 2 days. No fever at home.
+O: BP 118/74. Throat mildly red. Lungs clear.
+A: Acute pharyngitis.
+P: Fluids, rest and throat lozenges.

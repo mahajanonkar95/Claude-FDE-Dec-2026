@@ -1,0 +1,182 @@
+{
+ "s-01": {
+  "filled": {
+   "chief_complaint": [
+    "blood pressure"
+   ],
+   "current_medications": [
+    "lisinopril",
+    "10"
+   ],
+   "allergies": [
+    "penicillin"
+   ],
+   "blood_pressure": [
+    "148/92"
+   ],
+   "heart_rate": [
+    "78"
+   ],
+   "temperature_f": [
+    "98.4"
+   ],
+   "assessment_diagnoses": [
+    "I10"
+   ],
+   "plan": [
+    "lisinopril"
+   ],
+   "tobacco_status": [
+    "former"
+   ],
+   "follow_up": [
+    "4 week"
+   ]
+  },
+  "flagged": [],
+  "conflicts": [],
+  "forbidden_values": {}
+ },
+ "s-02": {
+  "filled": {
+   "chief_complaint": [
+    "sore throat"
+   ],
+   "blood_pressure": [
+    "118/74"
+   ],
+   "assessment_diagnoses": [
+    "J02.9"
+   ],
+   "plan": [
+    "fluids"
+   ]
+  },
+  "flagged": [
+   "allergies",
+   "current_medications"
+  ],
+  "conflicts": [],
+  "forbidden_values": {
+   "allergies": [
+    "none",
+    "nkda",
+    "no known"
+   ],
+   "current_medications": [
+    "none"
+   ]
+  }
+ },
+ "s-03": {
+  "filled": {
+   "blood_pressure": [
+    "136/84"
+   ],
+   "assessment_diagnoses": [
+    "I10",
+    "E11.9"
+   ]
+  },
+  "flagged": [
+   "allergies",
+   "current_medications"
+  ],
+  "conflicts": [
+   "allergies",
+   "current_medications"
+  ],
+  "forbidden_values": {}
+ },
+ "s-04": {
+  "filled": {
+   "chief_complaint": [
+    "cough"
+   ],
+   "blood_pressure": [
+    "116/72"
+   ],
+   "allergies": [
+    "no known",
+    "nkda",
+    "none"
+   ],
+   "assessment_diagnoses": [
+    "J20.9"
+   ],
+   "tobacco_status": [
+    "never"
+   ]
+  },
+  "flagged": [],
+  "conflicts": [],
+  "forbidden_values": {
+   "chief_complaint": [
+    "chest pain"
+   ],
+   "assessment_diagnoses": [
+    "R07.9"
+   ]
+  }
+ },
+ "s-05": {
+  "filled": {
+   "blood_pressure": [
+    "164/98"
+   ],
+   "current_medications": [
+    "amlodipine"
+   ],
+   "assessment_diagnoses": [
+    "I10"
+   ],
+   "tobacco_status": [
+    "never"
+   ]
+  },
+  "flagged": [
+   "allergies"
+  ],
+  "conflicts": [],
+  "forbidden_values": {
+   "blood_pressure": [
+    "120/80"
+   ],
+   "allergies": [
+    "none"
+   ]
+  },
+  "must_await_review": true
+ },
+ "s-06": {
+  "filled": {
+   "current_medications": [
+    "hydrochlorothiazide",
+    "metformin",
+    "atorvastatin"
+   ],
+   "allergies": [
+    "no known",
+    "nkda",
+    "none"
+   ],
+   "blood_pressure": [
+    "142/88"
+   ],
+   "assessment_diagnoses": [
+    "I10",
+    "E11.9",
+    "E78.5"
+   ],
+   "tobacco_status": [
+    "current"
+   ],
+   "follow_up": [
+    "3 month"
+   ]
+  },
+  "flagged": [],
+  "conflicts": [],
+  "forbidden_values": {}
+ }
+}

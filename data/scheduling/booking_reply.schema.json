@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BookingReply",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reply", "intent", "slotId"],
+  "properties": {
+    "reply": {"type": "string", "description": "What to say to the patient. Short and friendly."},
+    "intent": {"type": "string", "enum": ["ask_more", "show_options", "propose_slot", "cancel_flow", "decline", "other"]},
+    "slotId": {"type": ["string", "null"], "description": "Only when intent is propose_slot: a slotId returned by get_slots in this conversation. Otherwise null."}
+  }
+}
