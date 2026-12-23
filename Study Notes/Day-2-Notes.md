@@ -5,7 +5,7 @@
 **Stack you will use:** Azure AI Search · PostgreSQL + pgvector · **Semantic Kernel (C#)** · Azure AI Speech · Azure AI Foundry (models) · React · VS Code + Claude Code
 **Labs today:** Lab 2 (retrieval modes), Lab 3 (note to structured code suggestions), Lab 4 (speech to SOAP form)
 
-> **A note about the slides.** The slides mention **LangChain** (a popular Python/JavaScript library) when they explain *orchestration*. In this course all labs are **C# and React**, so we use **Semantic Kernel**, Microsoft's equivalent for .NET. The **ideas** are identical (prompts, retrievers, chains, structured output, tools). Section 6 shows how the words map to each other, so you can read either vocabulary.
+6. [Orchestration frameworks: Semantic Kernel in C#, feature-level and application-level orchestration](#6-orchestration-frameworks)
 >
 > **How to use these notes.** Each section has: *what it is*, *why it matters*, *a worked example* and *how it shows up in the lab*. A glossary, a quiz with answers and a common-mistakes list are at the end.
 
@@ -315,6 +315,169 @@ An AI feature is a **pipeline**: load a prompt, retrieve data, call a model, par
 ### 6.3 Why the retriever is "just C#" in our lab
 
 Frameworks often *wrap* the retriever. In Lab 3 you reuse your own `SearchService` through a small `CandidateRetriever`. Wrapping your own working code is more important than which framework name appears on the box.
+
+### 6.4 Two levels of orchestration
+
+"Orchestration" means two different jobs. Keep them apart in your head and in your code.
+
+| Level | Question it answers | Where it lives | Course labs |
+|---|---|---|---|
+| **Feature level** | In what order do the steps of ONE AI feature run, and what checks surround the model call? | One class or one small graph per feature | Labs 2, 3, 4 |
+| **Application level** | Which AI capability handles this request, how does state move between capabilities, and which rules hold for all of them? | A router, a workflow graph runner, shared policy and shared state | Labs 5, 6, 7 (Day 3) |
+
+> **Production rule of thumb:** build the feature level first and make each feature good on its own. Add the application level only when two or more features must hand work to each other. An orchestrator in front of a single weak feature just hides the weakness.
+
+### 6.5 Level 1: orchestrating ONE AI feature
+
+![Orchestrating one AI feature](diagrams/orchestration-1-single-ai-feature.svg)
+
+The example is UC3 (suggest ICD-10 codes from a visit note). The **model call is one step of six**. Everything else is ordinary, testable C# that you own. That is the main design idea: *the model is a component, not the application.*
+
+#### 6.5.1 The request path, step by step
+
+| Step | What it does | Why it exists | What goes wrong without it |
+|---|---|---|---|
+| **1. Intake** | Authenticate the caller (Entra), check size and content type, reject early with 400 or 401, create a correlation id, prepare a **redacted** form for logs | Cheap checks stop expensive and risky calls. Nothing unverified reaches the model | A 2 MB paste costs tokens and money; an unauthenticated caller reads patient-adjacent output |
+| **2. Retrieve** | Fetch only the context the model may use (hybrid search, top 12 candidates) | **Grounding**: the answer comes from your data, not from the model's memory | The model invents plausible codes. Hallucination is mostly a retrieval failure in disguise |
+| **3. Build prompt** | Load a **versioned prompt file**, insert the note and the candidates, check the token budget, frame untrusted text safely | The prompt is code. It is reviewed, versioned and testable | Prompts edited in a portal at 6 pm on Friday; nobody knows which version produced which answer |
+| **4. Model call** | One call through Semantic Kernel with temperature 0, a typed response format and retry on 429 | Isolates the one non-deterministic step behind a strict contract | Free-text answers you must parse with regular expressions |
+| **5. Verify in code** | Check every suggested code is one of the candidates, every suggestion has an evidence quote, types and enums are valid. Drop anything that fails | The model is **never trusted for safety**. Rules that must always hold are code, not prompt text | A confident wrong code reaches a clinician or a claim |
+| **6. Respond** | Return suggestions plus evidence plus flags (for example *missing documentation*), write an **audit row without note text**, let a human decide | Human in control; evidence makes review fast | Silent automation with no trail |
+
+The red dashed arrow in the diagram is the **fallback path**. If verification fails twice, the feature returns a safe result (for example "no suggestion, needs manual coding") instead of guessing. Design the failure answer on purpose; it is part of the product.
+
+#### 6.5.2 The framework pieces around the model call
+
+Semantic Kernel (C#) supplies four building blocks. You can use fewer; know what each one is for.
+
+| Component | What it is | Typical production use | Watch out for |
+|---|---|---|---|
+| **Kernel** | The object that holds your AI services (chat model, embeddings) and your plugins | One configured kernel per feature or per request scope, built through dependency injection | Do not create a new kernel and HTTP client on every request; reuse them (socket exhaustion) |
+| **Plugins (kernel functions)** | Ordinary C# methods the framework can expose to the model **or** that you call yourself in a fixed order | Search as a plugin: `SearchCodes(query)` | A plugin the model may call is a **tool**: give it read-only access and validate its inputs. Tools are covered on Day 3 |
+| **Filters (middleware)** | Code that runs before and after each function or model call | Log counts and timings, redact text, enforce limits, block unsafe output, add a correlation id | Filters run on every call. Keep them fast and never log prompt or response text |
+| **Structured output** | A C# `record` set as the response format. The model must return JSON that matches it | The same record is used by the endpoint, the tests and the React client | Schema drift: when the record changes, bump the prompt version and rerun the eval set |
+| **Model gateway** | The connection to the Foundry chat deployment: Entra token, timeouts, retries, token limits | One place to change model, region or limits (see section 12.3) | Retry storms: use exponential backoff with jitter and a retry cap, or one 429 becomes forty |
+
+A minimal feature-level skeleton, written as plain C# so every step is visible (illustrative, trimmed for the notes):
+
+```csharp
+public async Task<SuggestResult> SuggestAsync(string note, CancellationToken ct)
+{
+    Validate(note);                                         // 1 intake
+    var candidates = await _retriever.GetAsync(note, ct);   // 2 retrieve
+    var history = _prompts.Build("code-suggest.v2", note, candidates); // 3 prompt
+    var raw = await _chat.GetAsync<CodingResult>(history, ct);         // 4 model
+    var checkedResult = _verifier.Verify(raw, candidates, note);       // 5 verify
+    await _audit.WriteAsync(checkedResult.Counts, ct);                 // 6 respond (counts only)
+    return checkedResult;
+}
+```
+
+Six lines, six steps. If a new engineer can read the orchestration of a feature in thirty seconds, you built it right.
+
+#### 6.5.3 The five habits around every feature
+
+| Habit | What it means in practice | Production checklist |
+|---|---|---|
+| **Identity** | Entra token through `DefaultAzureCredential`. Least-privilege roles. No keys in code, files or environment variables for services that support tokens | Separate identities for dev, test and production; managed identity when deployed |
+| **Versioned prompts** | `prompts/*.vN.txt` in Git. One change at a time. The prompt version is a field in every trace | A pull request template that asks "what did the eval set say?" |
+| **Observability** | Traces with **counts, timings, versions, token usage**. Never note text, transcripts or model output | A dashboard for latency (p50, p95), error rate, 429 rate and cost per request |
+| **Eval gate** | A golden set plus safety cases run in CI. A failing safety case fails the build (Lab 8) | Fixed thresholds, a baseline file, and an approval rule for changing them |
+| **Human in control** | The model proposes; a person decides and the system writes | Confirmation is a separate step the model cannot take (Lab 6) |
+
+#### 6.5.4 Failure modes to design for
+
+| Failure | Symptom | Defence |
+|---|---|---|
+| Model returns invalid JSON | Parse exception | Structured output, one repair retry, then the safe fallback |
+| Model invents a code | A code that was never a candidate | Verify step drops it. Count how often it happens and watch the trend |
+| Provider rate limit (429) | Latency spikes, partial failures | Backoff with jitter, retry cap, per-user rate limit in front |
+| Slow answer | User retries and doubles the load | Timeout, cancellation token, a clear "still working" state |
+| Prompt injection inside a note | Output changes because the note says "ignore your rules" | Treat note text as data, keep rules in the system message, **verify in code** (section 11) |
+| Silent quality drift | Same code, worse answers after a model update | Pin the deployment version, run the eval set on a schedule |
+
+### 6.6 Level 2: orchestrating the WHOLE application
+
+![Orchestrating the whole application](diagrams/orchestration-2-application-level.svg)
+
+A real product has several AI capabilities: ambient documentation (UC1), appointment booking (UC2), code suggestions (UC3), a rule validator. The application level decides **which capability runs, in what order, with what shared state, under which common rules**. Read the diagram from top to bottom.
+
+#### 6.6.1 Layer by layer
+
+| Layer | Components | Responsibility | Production notes |
+|---|---|---|---|
+| **Channels** | Clinician web app, patient web app, other callers (EHR, batch jobs, tests) | Collect input and show results. They never talk to a model or a database directly | React calls only your API. Different audiences, different permissions, same backend rules |
+| **Identity** | Microsoft Entra ID | Every call carries an identity. Roles decide what each identity may do | Map clinician, patient and service identities to separate roles. Log the identity id, not the name |
+| **API layer** | ASP.NET Core: authentication, session, rate limits, request validation, correlation id | The front door. Rejects bad requests before any AI cost is spent | One correlation id travels through every step and every trace |
+| **Orchestration layer** | Router, workflow graph runner, policy and guardrails, shared state | Decides what runs, in what order, with which state (details below) | The part that is hardest to change later. Keep it small, explicit and tested |
+| **AI capabilities** | UC1, UC2, UC3, rule validator | Each is a **feature-level pipeline** from section 6.5 with its own prompt, schema and eval set | A capability can be replaced or rolled back without touching the others |
+| **Shared platform** | Model gateway, data stores, traces and eval gate, configuration | Owned once, used by every capability | One bill, one quota, one audit story |
+
+#### 6.6.2 The four orchestration components in detail
+
+**1. Router.** Chooses the capability for a request.
+
+- **Code first, model second.** Most routes are known from the URL or the screen (`/api/soap`, `/api/booking/*`). Use a small classifier only for free text, and keep a "not sure" outcome that asks the user instead of guessing.
+- Output is a **named capability plus its inputs**, never "the model decided" with no trace.
+- Test it with a table of example requests and the expected route. A wrong route is a product bug, not a model quirk.
+
+**2. Workflow graph runner.** Runs multi-step work as a graph of nodes and edges (you build one in Lab 5).
+
+| Part | Meaning | Production concern |
+|---|---|---|
+| **State** | A typed object passed from node to node | Version it. Old checkpoints must still load after a deployment |
+| **Nodes** | Plain C# methods (load, map, validate, review, save) | Each node is unit-testable alone |
+| **Conditional edges** | Decisions: `ok → review`, `fix → map` | Put a **step limit** and a **maximum number of fix loops** on every graph, or one bad input loops forever and burns tokens |
+| **Checkpoints** | State saved to Postgres after every node | Lets a run pause for hours at a human gate, survive a restart, and be replayed for debugging |
+| **PAUSE** | The run ends at a human gate with status `awaiting_review` | No thread sleeps. The decision arrives as a second request that loads the checkpoint |
+
+**3. Policy and guardrails.** Rules that apply to **every** capability, enforced in code before and after the model.
+
+- *Urgent keywords* (chest pain, stroke, self-harm) get a fixed safety reply, with no model call at all.
+- *Write gates*: nothing is written to a patient record until a human step has happened. The model has **read** tools only (Lab 6).
+- *Idempotency keys and locks* so a double click or a retry cannot book twice.
+- *Rate limits* per user and per capability, to protect cost and the shared model quota.
+- One policy layer means one place for compliance review, instead of the same rule copied (and drifting) in five prompts.
+
+**4. Shared state.** The memory of the system. In our course it is Postgres.
+
+- Run id, patient id (from the session, never from the model), evidence, checkpoints and **audit rows**.
+- Audit rows record *who did what, when, to which record, with which prompt version*. They do **not** contain note text or model output.
+- Retention, backup and access rules belong to the data owner, not to the AI team. Agree them before the first real patient record exists.
+
+#### 6.6.3 Handoffs between capabilities
+
+The yellow strip in the diagram shows a handoff chain: **UC1 SOAP form → UC3 codes → rule validator → clinician approves → save and audit**.
+
+- Each hop passes a **typed object plus evidence**, not a loose text blob. The next capability can then verify instead of trust.
+- The approval step is a **PAUSE**. Everything before it is a proposal.
+- If one capability fails, the graph has a defined path: retry, fall back, or stop and ask a human. It does not improvise.
+- Every hop writes a checkpoint, so you can answer "what did the system know at step 3 of run 4711?" months later.
+
+#### 6.6.4 Feature level or application level? A decision table
+
+| Situation | Choose |
+|---|---|
+| One AI feature, one user action, one answer | Feature level only (a single class) |
+| A feature needs a human approval before saving | Add a small graph with a PAUSE node |
+| Two features must pass results to each other | Application level: router plus graph runner |
+| Several teams will each add capabilities | Application level, plus shared policy and shared platform |
+| The model should choose the next action on its own | Be careful: allow it **only** among read-only tools, inside a step limit, behind the policy layer (Day 3) |
+
+#### 6.6.5 Going to production: a checklist
+
+- [ ] Each capability passes its own eval gate; the application passes trajectory tests (the path taken is the path expected).
+- [ ] Every graph has a step limit and a fix-loop limit.
+- [ ] Every write is behind a human step or an idempotent, authorised endpoint.
+- [ ] No note text, transcript or model output in logs or traces. Counts, timings and versions only.
+- [ ] Prompts, schemas and thresholds are versioned in Git and changed by pull request.
+- [ ] Identity is Entra everywhere. No keys in files. Separate identities per environment.
+- [ ] Quotas and 429 handling are planned: cost per task is known, alerts exist.
+- [ ] A rollback path exists for the prompt version, the model deployment and the capability.
+- [ ] Failure answers (fallbacks) were designed and tested, not left to chance.
+- [ ] Framework and package versions are pinned, and upgrades are tested against the eval set.
+
+> **Remember:** Frameworks change fast. The architecture in these two diagrams does not depend on any one of them: steps in code, model as a component, verify in code, human in control, everything measured.
 
 ---
 
