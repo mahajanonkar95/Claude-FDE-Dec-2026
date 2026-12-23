@@ -26,6 +26,13 @@ Training solution. All data in `data/` is **synthetic or public code-set data**.
 | 3 | Lab 7 | Neo4j and Cypher: validate code combinations, findings with evidence |
 | 4 | Lab 8 | Evaluation harness, thresholds, baseline, Promptfoo, CI gate |
 
+## Orchestration diagrams
+
+Two reference diagrams show how orchestration is built in this course (C#, Semantic Kernel and a hand-written graph runner):
+
+- [Orchestrating one AI feature](docs/diagrams/orchestration-1-single-ai-feature.png): intake, retrieve, prompt, model call, verify in code, respond.
+- [Orchestrating the whole application](docs/diagrams/orchestration-2-application-level.png): router, graph runner, policy, shared state and the AI capabilities (UC1, UC2, UC3, rule validator).
+
 ## Quick start
 ```bash
 az login
